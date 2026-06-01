@@ -1,0 +1,44 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - govet        # Reporta construções suspeitas (similar ao 'go vet') [citation:4]
+    - staticcheck  # Um conjunto robusto de regras de estática [citation:4]
+    - errcheck     # Verifica erros não verificados [citation:4]
+    - ineffassign  # Detecta atribuições inefetivas a variáveis existentes [citation:4]
+    - unused       # Procura por constantes, variáveis, funções e tipos não usados [citation:4]
+    - misspell     # Corrige palavras com erros de ortografia comuns
+    - gosimple     # Simplifica o código
+    - gosec        # Inspeciona o código em busca de problemas de segurança
+
+  settings:
+    gosec:
+      excludes:
+        - G404 # Ignora aviso sobre uso de gerador de números randômicos fraco (Use weak random number generator)
+    # Exemplo: configurar o govet para desabilitar analisadores específicos
+    govet:
+      disable:
+        - printf
+
+formatters:
+  enable:
+    - gofmt    # Simplifica e format o código no estilo oficial [citation:5]
+    - goimports # Ajusta e formata as declarações de importação [citation:5]
+
+issues:
+  exclude-rules:
+    # Exemplo: ignorar um aviso de código gerado ou de um arquivo de teste específico
+    - path: _test\.go   # Aplica a regras para arquivos de teste
+      linters:
+        - errcheck      # Ignora erros não verificados em testes
+        - gosec         # Ignora problemas de segurança em testes
+    # Exemplo: ignorar um aviso de deprecação de uma biblioteca específica
+    - path: internal/legacy/
+      text: 'SA1019:'   # Ignora o código de erro SA1019 (uso de função/package deprecated) [citation:8]
+
+run:
+  timeout: 5m
+  skip-dirs:
+    - third_party
+    - generated
