@@ -1,4 +1,4 @@
--- name: InsertDeploy
+-- name: InsertDeploy :exec
 INSERT INTO deployments (
     id,
     project_id,
@@ -7,23 +7,25 @@ INSERT INTO deployments (
     status,
     started_at,
     finished_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7);
+)
+VALUES ($1::text, $2::text, $3::text, $4::text, $5::text, $6::timestamp, $7::timestamp);
 
--- name: CompleteDeploy
+-- name: CompleteDeploy :exec
 UPDATE deployments
-SET status = $1, finished_at = $2
-WHERE id = $3;
+SET status = $1::text, finished_at = $2::timestamp
+WHERE id = $3::text;
 
--- name: ListDeploys
-SELECT id, project_id, environment_id, user_id, status, started_at, finished_at from deployments
+-- name: ListDeploys :many
+SELECT id, project_id, environment_id, user_id, status, started_at, finished_at
+FROM deployments
 ORDER BY started_at DESC
-LIMIT $3 OFFSET $4;
+LIMIT $1::int OFFSET $2::int;
 
--- name: GetDeployByID
+-- name: GetDeployByID :one
 SELECT id, project_id, environment_id, user_id, status, started_at, finished_at from deployments
-WHERE id = $1;
+WHERE id = $1::text;
 
--- name: ListDeployHistory
+-- name: ListDeployHistory :many
 SELECT id, project_id, environment_id, user_id, status, started_at, finished_at from deployments
-WHERE project_id = $1 AND environment_id = $2 order by started_at DESC
-LIMIT $3 OFFSET $4;
+WHERE project_id = $1::text AND environment_id = $2::text order by started_at DESC
+LIMIT $3::int OFFSET $4::int;

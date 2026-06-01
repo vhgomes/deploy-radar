@@ -1,14 +1,11 @@
 -- schema.sql
 
 CREATE TABLE deployments (
-    id              UUID PRIMARY KEY,
-    name            TEXT NOT NULL,
-    namespace       TEXT NOT NULL,
-    image           TEXT NOT NULL,
+    id              TEXT PRIMARY KEY,
+    project_id      TEXT NOT NULL,
+    environment_id  TEXT NOT NULL,
+    user_id         TEXT NOT NULL,
     status          TEXT NOT NULL,
     started_at      TIMESTAMP,
-    completed_at    TIMESTAMP,
-    duration_ms     INTEGER,
-    replicas_desired INTEGER,
-    replicas_ready  INTEGER
+    finished_at     TIMESTAMP
 );
