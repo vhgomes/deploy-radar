@@ -1,11 +1,27 @@
 -- schema.sql
 
 CREATE TABLE deployments (
-    id              TEXT PRIMARY KEY,
-    project_id      TEXT NOT NULL,
-    environment_id  TEXT NOT NULL,
-    user_id         TEXT NOT NULL,
-    status          TEXT NOT NULL,
-    started_at      TIMESTAMP,
-    finished_at     TIMESTAMP
+    id              SERIAL PRIMARY KEY,
+    k8s_uid         TEXT UNIQUE NOT NULL,         -- UID do K8s
+    name            TEXT NOT NULL,
+    namespace       TEXT NOT NULL,
+    image           TEXT,
+    status          TEXT NOT NULL,                -- rolling, completed, failed
+    
+    -- Timestamps
+    started_at      TIMESTAMP NOT NULL DEFAULT NOW(),
+    completed_at    TIMESTAMP,
+    updated_at      TIMESTAMP DEFAULT NOW(),
+    duration_ms     BIGINT,
+    
+    -- Replicas
+    replicas_desired    INTEGER,
+    replicas_ready      INTEGER,
+    replicas_updated    INTEGER,
+    
+    -- Rastreabilidade
+    k8s_resource_version TEXT,
+    observed_generation BIGINT,
+    
+    CONSTRAINT unique_deploy UNIQUE(namespace, name, started_at)
 );

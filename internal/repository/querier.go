@@ -6,14 +6,20 @@ package repository
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Querier interface {
 	CompleteDeploy(ctx context.Context, arg CompleteDeployParams) error
-	GetDeployByID(ctx context.Context, dollar_1 string) (Deployment, error)
+	GetDeployByNamespace(ctx context.Context, arg GetDeployByNamespaceParams) ([]GetDeployByNamespaceRow, error)
+	GetDeployByUID(ctx context.Context, k8sUid string) (GetDeployByUIDRow, error)
+	GetDeploymentStats(ctx context.Context, startedAt pgtype.Timestamp) (GetDeploymentStatsRow, error)
 	InsertDeploy(ctx context.Context, arg InsertDeployParams) error
-	ListDeployHistory(ctx context.Context, arg ListDeployHistoryParams) ([]Deployment, error)
-	ListDeploys(ctx context.Context, arg ListDeploysParams) ([]Deployment, error)
+	ListDeploys(ctx context.Context, arg ListDeploysParams) ([]ListDeploysRow, error)
+	ListDeploysByStatus(ctx context.Context, arg ListDeploysByStatusParams) ([]ListDeploysByStatusRow, error)
+	UpdateDeployReplicas(ctx context.Context, arg UpdateDeployReplicasParams) error
+	UpdateDeployStatus(ctx context.Context, arg UpdateDeployStatusParams) error
 }
 
 var _ Querier = (*Queries)(nil)

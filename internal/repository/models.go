@@ -9,11 +9,19 @@ import (
 )
 
 type Deployment struct {
-	ID            string           `json:"id"`
-	ProjectID     string           `json:"project_id"`
-	EnvironmentID string           `json:"environment_id"`
-	UserID        string           `json:"user_id"`
-	Status        string           `json:"status"`
-	StartedAt     pgtype.Timestamp `json:"started_at"`
-	FinishedAt    pgtype.Timestamp `json:"finished_at"`
+	ID                 int32            `json:"id"`
+	K8sUid             string           `json:"k8s_uid"`
+	Name               string           `json:"name"`
+	Namespace          string           `json:"namespace"`
+	Image              pgtype.Text      `json:"image"`
+	Status             string           `json:"status"`
+	StartedAt          pgtype.Timestamp `json:"started_at"`
+	CompletedAt        pgtype.Timestamp `json:"completed_at"`
+	UpdatedAt          pgtype.Timestamp `json:"updated_at"`
+	DurationMs         pgtype.Int8      `json:"duration_ms"`
+	ReplicasDesired    pgtype.Int4      `json:"replicas_desired"`
+	ReplicasReady      pgtype.Int4      `json:"replicas_ready"`
+	ReplicasUpdated    pgtype.Int4      `json:"replicas_updated"`
+	K8sResourceVersion pgtype.Text      `json:"k8s_resource_version"`
+	ObservedGeneration pgtype.Int8      `json:"observed_generation"`
 }

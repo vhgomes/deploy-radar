@@ -13,152 +13,277 @@ import (
 
 const completeDeploy = `-- name: CompleteDeploy :exec
 UPDATE deployments
-SET status = $1::text, finished_at = $2::timestamp
-WHERE id = $3::text
+SET 
+    status = $1,
+    completed_at = $2,
+    duration_ms = $3,
+    replicas_ready = $4,
+    updated_at = NOW()
+WHERE k8s_uid = $5
 `
 
 type CompleteDeployParams struct {
-	Column1 string           `json:"column_1"`
-	Column2 pgtype.Timestamp `json:"column_2"`
-	Column3 string           `json:"column_3"`
+	Status        string           `json:"status"`
+	CompletedAt   pgtype.Timestamp `json:"completed_at"`
+	DurationMs    pgtype.Int8      `json:"duration_ms"`
+	ReplicasReady pgtype.Int4      `json:"replicas_ready"`
+	K8sUid        string           `json:"k8s_uid"`
 }
 
 func (q *Queries) CompleteDeploy(ctx context.Context, arg CompleteDeployParams) error {
-	_, err := q.db.Exec(ctx, completeDeploy, arg.Column1, arg.Column2, arg.Column3)
+	_, err := q.db.Exec(ctx, completeDeploy,
+		arg.Status,
+		arg.CompletedAt,
+		arg.DurationMs,
+		arg.ReplicasReady,
+		arg.K8sUid,
+	)
 	return err
 }
 
-const getDeployByID = `-- name: GetDeployByID :one
-SELECT id, project_id, environment_id, user_id, status, started_at, finished_at from deployments
-WHERE id = $1::text
+const getDeployByNamespace = `-- name: GetDeployByNamespace :many
+SELECT id, k8s_uid, name, namespace, image, status, started_at, completed_at, 
+       duration_ms, replicas_desired, replicas_ready, replicas_updated, 
+       k8s_resource_version, observed_generation
+FROM deployments
+WHERE namespace = $1 AND name = $2
+ORDER BY started_at DESC
+LIMIT $3 OFFSET $4
 `
 
-func (q *Queries) GetDeployByID(ctx context.Context, dollar_1 string) (Deployment, error) {
-	row := q.db.QueryRow(ctx, getDeployByID, dollar_1)
-	var i Deployment
+type GetDeployByNamespaceParams struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	Limit     int32  `json:"limit"`
+	Offset    int32  `json:"offset"`
+}
+
+type GetDeployByNamespaceRow struct {
+	ID                 int32            `json:"id"`
+	K8sUid             string           `json:"k8s_uid"`
+	Name               string           `json:"name"`
+	Namespace          string           `json:"namespace"`
+	Image              pgtype.Text      `json:"image"`
+	Status             string           `json:"status"`
+	StartedAt          pgtype.Timestamp `json:"started_at"`
+	CompletedAt        pgtype.Timestamp `json:"completed_at"`
+	DurationMs         pgtype.Int8      `json:"duration_ms"`
+	ReplicasDesired    pgtype.Int4      `json:"replicas_desired"`
+	ReplicasReady      pgtype.Int4      `json:"replicas_ready"`
+	ReplicasUpdated    pgtype.Int4      `json:"replicas_updated"`
+	K8sResourceVersion pgtype.Text      `json:"k8s_resource_version"`
+	ObservedGeneration pgtype.Int8      `json:"observed_generation"`
+}
+
+func (q *Queries) GetDeployByNamespace(ctx context.Context, arg GetDeployByNamespaceParams) ([]GetDeployByNamespaceRow, error) {
+	rows, err := q.db.Query(ctx, getDeployByNamespace,
+		arg.Namespace,
+		arg.Name,
+		arg.Limit,
+		arg.Offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetDeployByNamespaceRow
+	for rows.Next() {
+		var i GetDeployByNamespaceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.K8sUid,
+			&i.Name,
+			&i.Namespace,
+			&i.Image,
+			&i.Status,
+			&i.StartedAt,
+			&i.CompletedAt,
+			&i.DurationMs,
+			&i.ReplicasDesired,
+			&i.ReplicasReady,
+			&i.ReplicasUpdated,
+			&i.K8sResourceVersion,
+			&i.ObservedGeneration,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getDeployByUID = `-- name: GetDeployByUID :one
+SELECT id, k8s_uid, name, namespace, image, status, started_at, completed_at, 
+       duration_ms, replicas_desired, replicas_ready, replicas_updated, 
+       k8s_resource_version, observed_generation
+FROM deployments
+WHERE k8s_uid = $1
+`
+
+type GetDeployByUIDRow struct {
+	ID                 int32            `json:"id"`
+	K8sUid             string           `json:"k8s_uid"`
+	Name               string           `json:"name"`
+	Namespace          string           `json:"namespace"`
+	Image              pgtype.Text      `json:"image"`
+	Status             string           `json:"status"`
+	StartedAt          pgtype.Timestamp `json:"started_at"`
+	CompletedAt        pgtype.Timestamp `json:"completed_at"`
+	DurationMs         pgtype.Int8      `json:"duration_ms"`
+	ReplicasDesired    pgtype.Int4      `json:"replicas_desired"`
+	ReplicasReady      pgtype.Int4      `json:"replicas_ready"`
+	ReplicasUpdated    pgtype.Int4      `json:"replicas_updated"`
+	K8sResourceVersion pgtype.Text      `json:"k8s_resource_version"`
+	ObservedGeneration pgtype.Int8      `json:"observed_generation"`
+}
+
+func (q *Queries) GetDeployByUID(ctx context.Context, k8sUid string) (GetDeployByUIDRow, error) {
+	row := q.db.QueryRow(ctx, getDeployByUID, k8sUid)
+	var i GetDeployByUIDRow
 	err := row.Scan(
 		&i.ID,
-		&i.ProjectID,
-		&i.EnvironmentID,
-		&i.UserID,
+		&i.K8sUid,
+		&i.Name,
+		&i.Namespace,
+		&i.Image,
 		&i.Status,
 		&i.StartedAt,
-		&i.FinishedAt,
+		&i.CompletedAt,
+		&i.DurationMs,
+		&i.ReplicasDesired,
+		&i.ReplicasReady,
+		&i.ReplicasUpdated,
+		&i.K8sResourceVersion,
+		&i.ObservedGeneration,
 	)
+	return i, err
+}
+
+const getDeploymentStats = `-- name: GetDeploymentStats :one
+SELECT 
+    COUNT(*) as total_deploys,
+    COUNT(CASE WHEN status = 'completed' THEN 1 END) as successful,
+    AVG(EXTRACT(EPOCH FROM (completed_at - started_at)) * 1000)::BIGINT as avg_duration_ms
+FROM deployments
+WHERE started_at >= $1
+`
+
+type GetDeploymentStatsRow struct {
+	TotalDeploys  int64 `json:"total_deploys"`
+	Successful    int64 `json:"successful"`
+	AvgDurationMs int64 `json:"avg_duration_ms"`
+}
+
+func (q *Queries) GetDeploymentStats(ctx context.Context, startedAt pgtype.Timestamp) (GetDeploymentStatsRow, error) {
+	row := q.db.QueryRow(ctx, getDeploymentStats, startedAt)
+	var i GetDeploymentStatsRow
+	err := row.Scan(&i.TotalDeploys, &i.Successful, &i.AvgDurationMs)
 	return i, err
 }
 
 const insertDeploy = `-- name: InsertDeploy :exec
 INSERT INTO deployments (
-    id,
-    project_id,
-    environment_id,
-    user_id,
+    k8s_uid,
+    name,
+    namespace,
+    image,
     status,
-    started_at,
-    finished_at
+    replicas_desired,
+    replicas_ready,
+    replicas_updated,
+    k8s_resource_version,
+    observed_generation
 )
-VALUES ($1::text, $2::text, $3::text, $4::text, $5::text, $6::timestamp, $7::timestamp)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertDeployParams struct {
-	Column1 string           `json:"column_1"`
-	Column2 string           `json:"column_2"`
-	Column3 string           `json:"column_3"`
-	Column4 string           `json:"column_4"`
-	Column5 string           `json:"column_5"`
-	Column6 pgtype.Timestamp `json:"column_6"`
-	Column7 pgtype.Timestamp `json:"column_7"`
+	K8sUid             string      `json:"k8s_uid"`
+	Name               string      `json:"name"`
+	Namespace          string      `json:"namespace"`
+	Image              pgtype.Text `json:"image"`
+	Status             string      `json:"status"`
+	ReplicasDesired    pgtype.Int4 `json:"replicas_desired"`
+	ReplicasReady      pgtype.Int4 `json:"replicas_ready"`
+	ReplicasUpdated    pgtype.Int4 `json:"replicas_updated"`
+	K8sResourceVersion pgtype.Text `json:"k8s_resource_version"`
+	ObservedGeneration pgtype.Int8 `json:"observed_generation"`
 }
 
 func (q *Queries) InsertDeploy(ctx context.Context, arg InsertDeployParams) error {
 	_, err := q.db.Exec(ctx, insertDeploy,
-		arg.Column1,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
-		arg.Column6,
-		arg.Column7,
+		arg.K8sUid,
+		arg.Name,
+		arg.Namespace,
+		arg.Image,
+		arg.Status,
+		arg.ReplicasDesired,
+		arg.ReplicasReady,
+		arg.ReplicasUpdated,
+		arg.K8sResourceVersion,
+		arg.ObservedGeneration,
 	)
 	return err
 }
 
-const listDeployHistory = `-- name: ListDeployHistory :many
-SELECT id, project_id, environment_id, user_id, status, started_at, finished_at from deployments
-WHERE project_id = $1::text AND environment_id = $2::text order by started_at DESC
-LIMIT $3::int OFFSET $4::int
-`
-
-type ListDeployHistoryParams struct {
-	Column1 string `json:"column_1"`
-	Column2 string `json:"column_2"`
-	Column3 int32  `json:"column_3"`
-	Column4 int32  `json:"column_4"`
-}
-
-func (q *Queries) ListDeployHistory(ctx context.Context, arg ListDeployHistoryParams) ([]Deployment, error) {
-	rows, err := q.db.Query(ctx, listDeployHistory,
-		arg.Column1,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Deployment
-	for rows.Next() {
-		var i Deployment
-		if err := rows.Scan(
-			&i.ID,
-			&i.ProjectID,
-			&i.EnvironmentID,
-			&i.UserID,
-			&i.Status,
-			&i.StartedAt,
-			&i.FinishedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listDeploys = `-- name: ListDeploys :many
-SELECT id, project_id, environment_id, user_id, status, started_at, finished_at
+SELECT id, k8s_uid, name, namespace, image, status, started_at, completed_at, 
+       duration_ms, replicas_desired, replicas_ready, replicas_updated, 
+       k8s_resource_version, observed_generation
 FROM deployments
 ORDER BY started_at DESC
-LIMIT $1::int OFFSET $2::int
+LIMIT $1 OFFSET $2
 `
 
 type ListDeploysParams struct {
-	Column1 int32 `json:"column_1"`
-	Column2 int32 `json:"column_2"`
+	Limit  int32 `json:"limit"`
+	Offset int32 `json:"offset"`
 }
 
-func (q *Queries) ListDeploys(ctx context.Context, arg ListDeploysParams) ([]Deployment, error) {
-	rows, err := q.db.Query(ctx, listDeploys, arg.Column1, arg.Column2)
+type ListDeploysRow struct {
+	ID                 int32            `json:"id"`
+	K8sUid             string           `json:"k8s_uid"`
+	Name               string           `json:"name"`
+	Namespace          string           `json:"namespace"`
+	Image              pgtype.Text      `json:"image"`
+	Status             string           `json:"status"`
+	StartedAt          pgtype.Timestamp `json:"started_at"`
+	CompletedAt        pgtype.Timestamp `json:"completed_at"`
+	DurationMs         pgtype.Int8      `json:"duration_ms"`
+	ReplicasDesired    pgtype.Int4      `json:"replicas_desired"`
+	ReplicasReady      pgtype.Int4      `json:"replicas_ready"`
+	ReplicasUpdated    pgtype.Int4      `json:"replicas_updated"`
+	K8sResourceVersion pgtype.Text      `json:"k8s_resource_version"`
+	ObservedGeneration pgtype.Int8      `json:"observed_generation"`
+}
+
+func (q *Queries) ListDeploys(ctx context.Context, arg ListDeploysParams) ([]ListDeploysRow, error) {
+	rows, err := q.db.Query(ctx, listDeploys, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Deployment
+	var items []ListDeploysRow
 	for rows.Next() {
-		var i Deployment
+		var i ListDeploysRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.ProjectID,
-			&i.EnvironmentID,
-			&i.UserID,
+			&i.K8sUid,
+			&i.Name,
+			&i.Namespace,
+			&i.Image,
 			&i.Status,
 			&i.StartedAt,
-			&i.FinishedAt,
+			&i.CompletedAt,
+			&i.DurationMs,
+			&i.ReplicasDesired,
+			&i.ReplicasReady,
+			&i.ReplicasUpdated,
+			&i.K8sResourceVersion,
+			&i.ObservedGeneration,
 		); err != nil {
 			return nil, err
 		}
@@ -168,4 +293,108 @@ func (q *Queries) ListDeploys(ctx context.Context, arg ListDeploysParams) ([]Dep
 		return nil, err
 	}
 	return items, nil
+}
+
+const listDeploysByStatus = `-- name: ListDeploysByStatus :many
+SELECT id, k8s_uid, name, namespace, image, status, started_at, completed_at, 
+       duration_ms, replicas_desired, replicas_ready, replicas_updated, 
+       k8s_resource_version, observed_generation
+FROM deployments
+WHERE status = $1
+ORDER BY started_at DESC
+LIMIT $2 OFFSET $3
+`
+
+type ListDeploysByStatusParams struct {
+	Status string `json:"status"`
+	Limit  int32  `json:"limit"`
+	Offset int32  `json:"offset"`
+}
+
+type ListDeploysByStatusRow struct {
+	ID                 int32            `json:"id"`
+	K8sUid             string           `json:"k8s_uid"`
+	Name               string           `json:"name"`
+	Namespace          string           `json:"namespace"`
+	Image              pgtype.Text      `json:"image"`
+	Status             string           `json:"status"`
+	StartedAt          pgtype.Timestamp `json:"started_at"`
+	CompletedAt        pgtype.Timestamp `json:"completed_at"`
+	DurationMs         pgtype.Int8      `json:"duration_ms"`
+	ReplicasDesired    pgtype.Int4      `json:"replicas_desired"`
+	ReplicasReady      pgtype.Int4      `json:"replicas_ready"`
+	ReplicasUpdated    pgtype.Int4      `json:"replicas_updated"`
+	K8sResourceVersion pgtype.Text      `json:"k8s_resource_version"`
+	ObservedGeneration pgtype.Int8      `json:"observed_generation"`
+}
+
+func (q *Queries) ListDeploysByStatus(ctx context.Context, arg ListDeploysByStatusParams) ([]ListDeploysByStatusRow, error) {
+	rows, err := q.db.Query(ctx, listDeploysByStatus, arg.Status, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDeploysByStatusRow
+	for rows.Next() {
+		var i ListDeploysByStatusRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.K8sUid,
+			&i.Name,
+			&i.Namespace,
+			&i.Image,
+			&i.Status,
+			&i.StartedAt,
+			&i.CompletedAt,
+			&i.DurationMs,
+			&i.ReplicasDesired,
+			&i.ReplicasReady,
+			&i.ReplicasUpdated,
+			&i.K8sResourceVersion,
+			&i.ObservedGeneration,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateDeployReplicas = `-- name: UpdateDeployReplicas :exec
+UPDATE deployments
+SET 
+    replicas_ready = $1,
+    replicas_updated = $2,
+    updated_at = NOW()
+WHERE k8s_uid = $3
+`
+
+type UpdateDeployReplicasParams struct {
+	ReplicasReady   pgtype.Int4 `json:"replicas_ready"`
+	ReplicasUpdated pgtype.Int4 `json:"replicas_updated"`
+	K8sUid          string      `json:"k8s_uid"`
+}
+
+func (q *Queries) UpdateDeployReplicas(ctx context.Context, arg UpdateDeployReplicasParams) error {
+	_, err := q.db.Exec(ctx, updateDeployReplicas, arg.ReplicasReady, arg.ReplicasUpdated, arg.K8sUid)
+	return err
+}
+
+const updateDeployStatus = `-- name: UpdateDeployStatus :exec
+UPDATE deployments
+SET status = $1, updated_at = NOW()
+WHERE k8s_uid = $2
+`
+
+type UpdateDeployStatusParams struct {
+	Status string `json:"status"`
+	K8sUid string `json:"k8s_uid"`
+}
+
+func (q *Queries) UpdateDeployStatus(ctx context.Context, arg UpdateDeployStatusParams) error {
+	_, err := q.db.Exec(ctx, updateDeployStatus, arg.Status, arg.K8sUid)
+	return err
 }

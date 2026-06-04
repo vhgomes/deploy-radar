@@ -1,3 +1,3 @@
--- schema.sql
-CREATE INDEX idx_deployments_project_env ON deployments (project_id, environment_id);
-CREATE INDEX idx_deployments_started_at ON deployments (started_at);
+CREATE INDEX idx_namespace_name ON deployments(namespace, name);
+CREATE INDEX idx_started_at ON deployments(started_at DESC);
+CREATE INDEX idx_status ON deployments(status);
