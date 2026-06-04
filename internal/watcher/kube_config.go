@@ -48,15 +48,17 @@ func getKubeConfigFromFile() (*rest.Config, error) {
 	kubeConfig := viper.GetString("KUBECONFIG")
 
 	if kubeConfig == "" {
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			return nil, fmt.Errorf("failed to get user home directory: %w", err)
+		}
+
+		kubeConfig = filepath.Join(homeDir, ".kube", "config")
+	}
+
+	if kubeConfig == "" {
 		return nil, fmt.Errorf("KUBECONFIG path is not set")
 	}
-
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get user home directory: %w", err)
-	}
-
-	kubeConfig = filepath.Join(homeDir, ".kube", "config")
 
 	config, err := clientcmd.BuildConfigFromFlags("", kubeConfig)
 	if err != nil {
