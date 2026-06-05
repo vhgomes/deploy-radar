@@ -114,7 +114,15 @@ func (w *DeploymentWatcher) Watch(ctx context.Context) {
 				log.Printf("Deployment modified: %s/%s", deployment.Namespace, deployment.Name)
 
 			case "DELETED":
+				if err := w.deployRepo.CompleteDeploy(ctx, repository.CompleteDeployParams{
+					K8sUid: string(deployment.UID),
+				}); err != nil {
+					log.Printf("Failed to complete deployment in repository: %v", err)
+					continue
+				}
+
 				log.Printf("Deployment deleted: %s/%s", deployment.Namespace, deployment.Name)
+
 				continue
 			case "ERROR":
 				log.Printf("Error event for deployment: %s/%s", deployment.Namespace, deployment.Name)
