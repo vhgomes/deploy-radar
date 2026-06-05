@@ -2,28 +2,30 @@ package pkg
 
 import (
 	"github.com/spf13/viper"
-	"go.uber.org/zap"
 )
 
 type Config struct {
-	DBHost     string `mapstructure:"DB_HOST"`
-	DBPort     string `mapstructure:"DB_PORT"`
-	DBUser     string `mapstructure:"DB_USER"`
-	DBPassword string `mapstructure:"DB_PASSWORD"`
-	DBName     string `mapstructure:"DB_NAME"`
-	DBSSLMode  string `mapstructure:"DB_SSL_MODE"`
-	ServerPort string `mapstructure:"SERVER_PORT"`
+	DatabaseURL string `mapstructure:"DATABASE_URL"`
+	DBHost      string `mapstructure:"DB_HOST"`
+	DBPort      string `mapstructure:"DB_PORT"`
+	DBUser      string `mapstructure:"DB_USER"`
+	DBPassword  string `mapstructure:"DB_PASSWORD"`
+	DBName      string `mapstructure:"DB_NAME"`
+	DBSSLMode   string `mapstructure:"DB_SSL_MODE"`
+	ServerPort  string `mapstructure:"SERVER_PORT"`
 }
 
 func LoadConfig() (*Config, error) {
 	viper.SetConfigFile(".env")
+	viper.AutomaticEnv()
 
 	viper.SetDefault("DB_PORT", "5432")
 	viper.SetDefault("SERVER_PORT", "8080")
 
 	if err := viper.ReadInConfig(); err != nil {
-		log.Error("Error reading config file", zap.Error(err))
-		return nil, err
+		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
+			return nil, err
+		}
 	}
 
 	var config Config
