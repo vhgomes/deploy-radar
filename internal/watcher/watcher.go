@@ -83,7 +83,36 @@ func (w *DeploymentWatcher) Watch(ctx context.Context) {
 
 				log.Printf("Deployment added: %s/%s", deployment.Namespace, deployment.Name)
 			case "MODIFIED":
+				// Aqui eu tenho o objeto de deployment que está chegando pelo o watcher
+				// com isso eu estou buscando o deploymente no banco de dados para comparar e verificar
+				// se houve mudança de status ou se alguma das replicas mudou.
+				deploymentDB, err := w.deployRepo.GetDeployByUID(ctx, string(deployment.UID))
+				if err != nil {
+					log.Printf("Failed to fetch deployment from repository: %v", err)
+					continue
+				}
+
+				// Aqui eu decidi colocar cada opereção separada para ficar mais claro
+				// o que está acontecendo no codigo, mas tem como colocar tudo em uma operação só
+				if deploymentDB.Status != deployment.Labels["status"] || deploymentDB.ReplicasReady.Int32 != deployment.Status.ReadyReplicas {
+					if err := w.deployRepo.UpdateDeployStatus(ctx, repository.UpdateDeployStatusParams{
+						K8sUid: string(deployment.UID),
+						Status: deployment.Labels["status"],
+					}); err != nil {
+						log.Printf("Failed to update deployment status in repository: %v", err)
+						continue
+					}
+
+					if err := w.deployRepo.UpdateDeployReplicas(ctx, repository.UpdateDeployReplicasParams{
+						K8sUid:        string(deployment.UID),
+						ReplicasReady: pgtype.Int4{Int32: deployment.Status.ReadyReplicas, Valid: true},
+					}); err != nil {
+						log.Printf("Failed to update deployment replicas in repository: %v", err)
+						continue
+					}
+				}
 				log.Printf("Deployment modified: %s/%s", deployment.Namespace, deployment.Name)
+
 			case "DELETED":
 				log.Printf("Deployment deleted: %s/%s", deployment.Namespace, deployment.Name)
 				continue
