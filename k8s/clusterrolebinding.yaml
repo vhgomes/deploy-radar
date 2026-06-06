@@ -1,0 +1,12 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: deploy-radar-clusterrolebinding
+subjects:
+- kind: ServiceAccount
+  name: deploy-radar
+  namespace: default
+roleRef:
+  kind: Role
+  name: deploy-radar-role
+  apiGroup: rbac.authorization.k8s.io

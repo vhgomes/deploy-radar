@@ -1,0 +1,9 @@
+api: rbac.authorization.k8s.io/v1
+kind: role
+metadata:
+  name: deploy-radar-role
+  namespace: default
+rules:
+- apiGroups: [""]
+  resources: ["pods", "deployments", "events"]
+  verbs: ["get", "list", "watch"]
