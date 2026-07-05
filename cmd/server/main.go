@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -89,13 +90,12 @@ func buildDatabaseURL(cfg *pkg.Config) string {
 }
 
 func buildKubeClient() (*kubernetes.Clientset, error) {
-	kubeconfig := os.Getenv("KUBECONFIG")
-	cfg, err := clientcmd.BuildConfigFromFlags("", kubeconfig)
+	cfg, err := buildKubeConfig()
 	if err != nil {
-		cfg, err = rest.InClusterConfig()
-		if err != nil {
-			return nil, err
-		}
+		return nil, err
+	}
+	if cfg == nil {
+		return nil, nil
 	}
 
 	clientset, err := kubernetes.NewForConfig(cfg)
@@ -104,4 +104,35 @@ func buildKubeClient() (*kubernetes.Clientset, error) {
 	}
 
 	return clientset, nil
+}
+
+func buildKubeConfig() (*rest.Config, error) {
+	kubeconfig := os.Getenv("KUBECONFIG")
+	if kubeconfig != "" {
+		if _, err := os.Stat(kubeconfig); err == nil {
+			cfg, err := clientcmd.BuildConfigFromFlags("", kubeconfig)
+			if err == nil {
+				return cfg, nil
+			}
+		}
+	}
+
+	if kubeconfig == "" {
+		homeDir, err := os.UserHomeDir()
+		if err == nil {
+			defaultPath := filepath.Join(homeDir, ".kube", "config")
+			if _, err := os.Stat(defaultPath); err == nil {
+				cfg, err := clientcmd.BuildConfigFromFlags("", defaultPath)
+				if err == nil {
+					return cfg, nil
+				}
+			}
+		}
+	}
+
+	cfg, err := rest.InClusterConfig()
+	if err != nil {
+		return nil, nil
+	}
+	return cfg, nil
 }

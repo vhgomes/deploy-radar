@@ -7,6 +7,6 @@ subjects:
   name: deploy-radar
   namespace: default
 roleRef:
-  kind: Role
-  name: deploy-radar-role
+  kind: ClusterRole
+  name: deploy-radar-clusterrole
   apiGroup: rbac.authorization.k8s.io

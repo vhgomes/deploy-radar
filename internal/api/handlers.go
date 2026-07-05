@@ -26,10 +26,10 @@ func (h *Handler) Ready(c *fiber.Ctx) error {
 	}
 
 	if h.kubeClient == nil {
-		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
-			"status": "unavailable",
-			"reason": "kubernetes",
-			"error":  "Kubernetes client is not configured",
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{
+			"status":     "Ready",
+			"database":   "ok",
+			"kubernetes": "not configured",
 		})
 	}
 

@@ -33,5 +33,21 @@ func LoadConfig() (*Config, error) {
 		return nil, err
 	}
 
+	if config.DBUser == "" {
+		config.DBUser = viper.GetString("POSTGRES_USER")
+	}
+	if config.DBPassword == "" {
+		config.DBPassword = viper.GetString("POSTGRES_PASSWORD")
+	}
+	if config.DBName == "" {
+		config.DBName = viper.GetString("POSTGRES_DB")
+	}
+	if config.DBPort == "" {
+		config.DBPort = viper.GetString("POSTGRES_PORT")
+	}
+	if config.DBHost == "" {
+		config.DBHost = viper.GetString("POSTGRES_HOST")
+	}
+
 	return &config, nil
 }

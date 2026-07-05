@@ -1,1 +1,30 @@
-apiVersion: rbac.authorization.k8s.io/v1
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deploy-radar
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: deploy-radar
+  template:
+    metadata:
+      labels:
+        app: deploy-radar
+    spec:
+      serviceAccountName: deploy-radar
+      containers:
+      - name: deploy-radar
+        image: ghcr.io/vhgomes/deploy-radar:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+        env:
+        - name: NAMESPACE
+          value: default
+        - name: PORT
+          value: "8080"
+        - name: DATABASE_URL
+          value: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+  
